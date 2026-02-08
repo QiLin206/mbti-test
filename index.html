@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MBTI 16型人格测试（8题精简版）</title>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 自定义主题色（更贴合MBTI测试的专业感） -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mbti: {
+                            primary: '#4f46e5', // 主色：深靛蓝（专业、沉稳）
+                            secondary: '#818cf8', // 辅助色：浅靛蓝
+                            neutral: '#f3f4f6', // 中性色：浅灰
+                            dark: '#1e293b', // 深色文字
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .option-hover {
+                @apply hover:bg-mbti-secondary/10 transition-all duration-200;
+            }
+            .btn-primary {
+                @apply bg-mbti-primary text-white px-6 py-3 rounded-lg font-medium hover:bg-mbti-primary/90 transition-all duration-200 shadow-md hover:shadow-lg;
+            }
+            .btn-secondary {
+                @apply bg-white border border-gray-300 px-5 py-2 rounded-lg font-medium hover:bg-gray-50 transition-all duration-200;
+            }
+            .card {
+                @apply bg-white rounded-xl shadow-md p-6 border border-gray-100;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-mbti-dark">
+    <!-- 页面加载动画（提升体验） -->
+    <div id="loader" class="fixed inset-0 flex items-center justify-center bg-white z-50">
+        <div class="text-center">
+            <div class="w-16 h-16 border-4 border-mbti-primary/20 border-t-mbti-primary rounded-full animate-spin mx-auto mb-4"></div>
+            <p class="text-mbti-dark/80">正在加载测试...</p>
+        </div>
+    </div>
+
+    <!-- ========== 1. 欢迎页（默认显示） ========== -->
+    <section id="welcome-page" class="max-w-2xl mx-auto px-5 py-10 hidden">
+        <div class="card">
+            <div class="text-center mb-8">
+                <div class="inline-block p-3 bg-mbti-primary/10 rounded-full mb-4">
+                    <i class="fa-solid fa-brain text-3xl text-mbti-primary"></i>
+                </div>
+                <h1 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold text-mbti-primary mb-3">MBTI 16型人格测试</h1>
+                <p class="text-gray-600 max-w-lg mx-auto">8道核心题，2分钟测出你的真实人格类型，结果精准且易懂</p>
+            </div>
+            
+            <div class="space-y-4 mb-8">
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-check-circle text-mbti-primary mt-1"></i>
+                    <div>
+                        <p class="font-medium">精简高效</p>
+                        <p class="text-sm text-gray-600">8道题覆盖4个核心维度，拒绝冗长</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-check-circle text-mbti-primary mt-1"></i>
+                    <div>
+                        <p class="font-medium">选项灵活</p>
+                        <p class="text-sm text-gray-600">支持选择「不完全符合」，避免硬选失真</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-check-circle text-mbti-primary mt-1"></i>
+                    <div>
+                        <p class="font-medium">结果易懂</p>
+                        <p class="text-sm text-gray-600">附带人格特质解读，了解真实的自己</p>
+                    </div>
+                </div>
+            </div>
+            
+            <button id="start-btn" class="btn-primary w-full">
+                开始测试 <i class="fa-solid fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+    </section>
+
+    <!-- ========== 2. 答题页（默认隐藏） ========== -->
+    <section id="test-page" class="max-w-2xl mx-auto px-5 py-10 hidden">
+        <!-- 进度条 -->
+        <div class="mb-8">
+            <div class="flex justify-between text-sm mb-2">
+                <span id="progress-text">题目 1/8</span>
+                <span id="percent-text">12%</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                <div id="progress-bar" class="bg-mbti-primary h-2.5 rounded-full" style="width: 12%"></div>
+            </div>
+        </div>
+
+        <!-- 题目卡片 -->
+        <div class="card mb-8">
+            <h2 id="question-title" class="text-xl font-medium mb-6">聚会后，你更倾向？</h2>
+            <!-- 单选选项 -->
+            <div id="options-box" class="space-y-3">
+                <!-- 选项会动态生成 -->
+            </div>
+        </div>
+
+        <!-- 导航按钮 -->
+        <div class="flex justify-between">
+            <button id="prev-btn" class="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <i class="fa-solid fa-arrow-left mr-2"></i>上一题
+            </button>
+            <button id="next-btn" class="btn-primary">
+                下一题 <i class="fa-solid fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+    </section>
+
+    <!-- ========== 3. 结果页（默认隐藏） ========== -->
+    <section id="result-page" class="max-w-2xl mx-auto px-5 py-10 hidden">
+        <div class="card text-center">
+            <!-- 结果头部 -->
+            <div class="mb-8">
+                <div class="inline-block p-4 bg-mbti-primary/10 rounded-full mb-4">
+                    <span id="result-icon" class="text-4xl text-mbti-primary font-bold">INFJ</span>
+                </div>
+                <h2 id="result-type" class="text-3xl font-bold text-mbti-primary mb-2">咨询师型</h2>
+                <p id="result-tag" class="inline-block bg-mbti-primary/10 text-mbti-primary px-4 py-1 rounded-full text-sm">理想主义者 · 洞察者</p>
+            </div>
+
+            <!-- 维度得分可视化 -->
+            <div class="grid grid-cols-2 gap-4 mb-8 text-left">
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>外向 (E)</span>
+                        <span id="e-score">30%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="e-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 30%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>内向 (I)</span>
+                        <span id="i-score">70%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="i-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 70%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>实感 (S)</span>
+                        <span id="s-score">40%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="s-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 40%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>直觉 (N)</span>
+                        <span id="n-score">60%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="n-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 60%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>思考 (T)</span>
+                        <span id="t-score">25%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="t-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 25%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>情感 (F)</span>
+                        <span id="f-score">75%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="f-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 75%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>判断 (J)</span>
+                        <span id="j-score">55%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="j-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 55%"></div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2 text-sm">
+                        <span>感知 (P)</span>
+                        <span id="p-score">45%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="p-bar" class="bg-mbti-primary h-2 rounded-full" style="width: 45%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 人格描述 -->
+            <div class="text-left mb-8">
+                <h3 class="font-medium text-lg mb-3">你的人格特质</h3>
+                <p id="result-desc" class="text-gray-700 leading-relaxed">
+                    富有同理心、理想主义，擅长洞察他人内心，追求深层意义。你是天生的倾听者和引导者，重视精神层面的连接，对自己的价值观非常坚定。
+                </p>
+            </div>
+
+            <!-- 重新测试按钮 -->
+            <button id="restart-btn" class="btn-primary w-full">
+                <i class="fa-solid fa-refresh mr-2"></i>重新测试
+            </button>
+            
+            <!-- 结果提示（可选） -->
+            <p id="result-tip" class="text-xs text-gray-500 mt-4">
+                本次测试为8题精简版，结果仅供参考。专业版测试包含93题，如需更精准结果可进行深度测试。
+            </p>
+        </div>
+    </section>
+
+    <!-- ========== JS逻辑代码（精细化优化版） ========== -->
+    <script>
+        // ============== 1. MBTI题库（8题精简版，单选+都不是选项） ==============
+        const questions = [
+            // E/I 维度
+            {
+                text: "聚会后，你更倾向？",
+                options: [
+                    { text: "精力充沛，想继续社交", score: { E: 2, I: 0 } },
+                    { text: "疲惫，需要独处恢复", score: { E: 0, I: 2 } },
+                    { text: "有点累但还能聊一会儿", score: { E: 1, I: 1 } }
+                ],
+                noneOption: true
+            },
+            // S/N 维度
+            {
+                text: "你更关注？",
+                options: [
+                    { text: "具体事实、细节", score: { S: 2, N: 0 } },
+                    { text: "抽象想法、可能性", score: { S: 0, N: 2 } },
+                    { text: "既关注细节也思考可能性", score: { S: 1, N: 1 } }
+                ],
+                noneOption: true
+            },
+            // T/F 维度
+            {
+                text: "做决定更看重？",
+                options: [
+                    { text: "逻辑、公平、道理", score: { T: 2, F: 0 } },
+                    { text: "感受、人情、关系", score: { T: 0, F: 2 } },
+                    { text: "兼顾逻辑和他人感受", score: { T: 1, F: 1 } }
+                ],
+                noneOption: true
+            },
+            // J/P 维度
+            {
+                text: "生活方式更喜欢？",
+                options: [
+                    { text: "有计划、按安排来", score: { J: 2, P: 0 } },
+                    { text: "随性、灵活应变", score: { J: 0, P: 2 } },
+                    { text: "基本有计划但留有余地", score: { J: 1, P: 1 } }
+                ],
+                noneOption: true
+            },
+            // E/I 维度
+            {
+                text: "你更擅长？",
+                options: [
+                    { text: "边说边想，沟通中梳理思路", score: { E: 2, I: 0 } },
+                    { text: "先想清楚，再表达观点", score: { E: 0, I: 2 } },
+                    { text: "看情况，两种方式都常用", score: { E: 1, I: 1 } }
+                ],
+                noneOption: true
+            },
+            // S/N 维度
+            {
+                text: "学习新知识时，你更？",
+                options: [
+                    { text: "从实操案例入手，逐步理解", score: { S: 2, N: 0 } },
+                    { text: "先掌握整体框架，再填细节", score: { S: 0, N: 2 } },
+                    { text: "框架和案例结合学习", score: { S: 1, N: 1 } }
+                ],
+                noneOption: true
+            },
+            // T/F 维度
+            {
+                text: "指出他人问题时，你会？",
+                options: [
+                    { text: "直接客观，就事论事", score: { T: 2, F: 0 } },
+                    { text: "委婉表达，照顾对方感受", score: { T: 0, F: 2 } },
+                    { text: "先肯定再指出，兼顾事实和感受", score: { T: 1, F: 1 } }
+                ],
+                noneOption: true
+            },
+            // J/P 维度
+            {
+                text: "面对截止日期，你通常？",
+                options: [
+                    { text: "提前完成，避免最后匆忙", score: { J: 2, P: 0 } },
+                    { text: "最后一刻完成，效率更高", score: { J: 0, P: 2 } },
+                    { text: "提前开始，截止前完成", score: { J: 1, P: 1 } }
+                ],
+                noneOption: true
+            }
+        ];
+
+        // ============== 2. 全局变量 ==============
+        let currentQuestion = 0;          // 当前题目索引
+        let userAnswers = Array(questions.length).fill(null); // 记录用户答案（索引/null）
+        let scores = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 }; // 维度得分
+        let noneCount = 0;                // 选「都不是」的题目数量
+
+        // ============== 3. DOM元素获取 ==============
+        // 页面元素
+        const loader = document.getElementById("loader");
+        const welcomePage = document.getElementById("welcome-page");
+        const testPage = document.getElementById("test-page");
+        const resultPage = document.getElementById("result-page");
+        
+        // 欢迎页元素
+        const startBtn = document.getElementById("start-btn");
+        
+        // 答题页元素
+        const prevBtn = document.getElementById("prev-btn");
+        const nextBtn = document.getElementById("next-btn");
+        const questionTitle = document.getElementById("question-title");
+        const optionsBox = document.getElementById("options-box");
+        const progressText = document.getElementById("progress-text");
+        const percentText = document.getElementById("percent-text");
+        const progressBar = document.getElementById("progress-bar");
+        
+        // 结果页元素
+        const resultIcon = document.getElementById("result-icon");
+        const resultType = document.getElementById("result-type");
+        const resultTag = document.getElementById("result-tag");
+        const resultDesc = document.getElementById("result-desc");
+        const resultTip = document.getElementById("result-tip");
+        const restartBtn = document.getElementById("restart-btn");
+        
+        // 维度得分元素
+        const eScore = document.getElementById("e-score");
+        const iScore = document.getElementById("i-score");
+        const sScore = document.getElementById("s-score");
+        const nScore = document.getElementById("n-score");
+        const tScore = document.getElementById("t-score");
+        const fScore = document.getElementById("f-score");
+        const jScore = document.getElementById("j-score");
+        const pScore = document.getElementById("p-score");
+        
+        // 维度进度条元素
+        const eBar = document.getElementById("e-bar");
+        const iBar = document.getElementById("i-bar");
+        const sBar = document.getElementById("s-bar");
+        const nBar = document.getElementById("n-bar");
+        const tBar = document.getElementById("t-bar");
+        const fBar = document.getElementById("f-bar");
+        const jBar = document.getElementById("j-bar");
+        const pBar = document.getElementById("p-bar");
+
+        // ============== 4. 页面加载逻辑 ==============
+        window.addEventListener("load", () => {
+            // 模拟加载动画（1.5秒后显示欢迎页）
+            setTimeout(() => {
+                loader.classList.add("opacity-0");
+                setTimeout(() => {
+                    loader.classList.add("hidden");
+                    welcomePage.classList.remove("hidden");
+                }, 300);
+            }, 1500);
+        });
+
+        // ============== 5. 欢迎页 → 答题页 ==============
+        startBtn.addEventListener("click", () => {
+            welcomePage.classList.add("hidden");
+            testPage.classList.remove("hidden");
+            renderQuestion();
+            updateProgress();
+        });
+
+        // ============== 6. 渲染题目（单选版核心逻辑） ==============
+        function renderQuestion() {
+            const q = questions[currentQuestion];
+            questionTitle.textContent = q.text;
+            optionsBox.innerHTML = "";
+
+            // 渲染常规选项（单选）
+            q.options.forEach((option, index) => {
+                const optionItem = document.createElement("div");
+                optionItem.className = "flex items-center p-4 border rounded-lg option-hover cursor-pointer";
+                
+                // 单选按钮 + 选项文本
+                optionItem.innerHTML = `
+                    <input type="radio" name="question-option" id="option-${index}" class="w-5 h-5 text-mbti-primary mr-3">
+                    <label for="option-${index}" class="flex-1 cursor-pointer">${String.fromCharCode(65 + index)}. ${option.text}</label>
+                `;
+
+                // 单选选中逻辑
+                const radio = optionItem.querySelector("input");
+                // 恢复之前的选择
+                if (userAnswers[currentQuestion] === index) {
+                    radio.checked = true;
+                    optionItem.classList.add("bg-mbti-secondary/10", "border-mbti-secondary");
+                }
+
+                // 点击选项
+                radio.addEventListener("change", () => {
+                    // 清除所有选中样式
+                    document.querySelectorAll("#options-box div").forEach(item => {
+                        item.classList.remove("bg-mbti-secondary/10", "border-mbti-secondary");
+                    });
+                    // 添加当前选中样式
+                    optionItem.classList.add("bg-mbti-secondary/10", "border-mbti-secondary");
+                    // 记录答案
+                    userAnswers[currentQuestion] = index;
+                    // 重置「都不是」选择
+                    const noneRadio = document.getElementById("option-none");
+                    if (noneRadio) noneRadio.checked = false;
+                });
+
+                // 点击选项容器也能选中
+                optionItem.addEventListener("click", () => {
+                    radio.checked = true;
+                    radio.dispatchEvent(new Event("change"));
+                });
+
+                optionsBox.appendChild(optionItem);
+            });
+
+            // 渲染「都不是」选项（单选）
+            if (q.noneOption) {
+                const noneItem = document.createElement("div");
+                noneItem.className = "flex items-center p-4 border rounded-lg option-hover cursor-pointer mt-4 border-gray-300";
+                noneItem.innerHTML = `
+                    <input type="radio" name="question-option" id="option-none" class="w-5 h-5 text-gray-500 mr-3">
+                    <label for="option-none" class="flex-1 cursor-pointer text-gray-700">✦ 以上都不完全符合（我更偏向中间状态）</label>
+                `;
+
+                const noneRadio = noneItem.querySelector("input");
+                // 恢复之前的「都不是」选择
+                if (userAnswers[currentQuestion] === "none") {
+                    noneRadio.checked = true;
+                    noneItem.classList.add("bg-gray-100", "border-gray-400");
+                }
+
+                // 「都不是」选中逻辑
+                noneRadio.addEventListener("change", () => {
+                    // 清除所有选中样式
+                    document.querySelectorAll("#options-box div").forEach(item => {
+                        item.classList.remove("bg-mbti-secondary/10", "border-mbti-secondary", "bg-gray-100", "border-gray-400");
+                    });
+                    // 添加「都不是」选中样式
+                    noneItem.classList.add("bg-gray-100", "border-gray-400");
+                    // 记录答案
+                    userAnswers[currentQuestion] = "none";
+                    
+                    // 轻提示（引导用户优先选常规选项）
+                    showToast("提示：选择此项将不计入得分，建议优先选择更贴近你的选项哦～");
+                });
+
+                // 点击容器选中
+                noneItem.addEventListener("click", () => {
+                    noneRadio.checked = true;
+                    noneRadio.dispatchEvent(new Event("change"));
+                });
+
+                optionsBox.appendChild(noneItem);
+            }
+
+            // 控制上一题按钮状态
+            prevBtn.disabled = currentQuestion === 0;
+        }
+
+        // ============== 7. 进度更新 ==============
+        function updateProgress() {
+            const current = currentQuestion + 1;
+            const total = questions.length;
+            const percent = Math.round((current / total) * 100);
+            
+            progressText.textContent = `题目 ${current}/${total}`;
+            percentText.textContent = `${percent}%`;
+            progressBar.style.width = `${percent}%`;
+        }
+
+        // ============== 8. 上一题/下一题逻辑 ==============
+        // 上一题
+        prevBtn.addEventListener("click", () => {
+            if (currentQuestion > 0) {
+                currentQuestion--;
+                renderQuestion();
+                updateProgress();
+            }
+        });
+
+        // 下一题
+        nextBtn.addEventListener("click", () => {
+            // 校验：必须选择一个选项
+            if (userAnswers[currentQuestion] === null) {
+                showToast("请选择一个选项继续答题～", "warning");
+                return;
+            }
+
+            // 最后一题 → 计算结果
+            if (currentQuestion < questions.length - 1) {
+                currentQuestion++;
+                renderQuestion();
+                updateProgress();
+            } else {
+                calculateResult();
+                testPage.classList.add("hidden");
+                resultPage.classList.remove("hidden");
+            }
+        });
+
+        // ============== 9. 计算MBTI结果（核心） ==============
+        function calculateResult() {
+            // 重置得分
+            scores = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+            noneCount = 0;
+
+            // 累加每道题的得分
+            userAnswers.forEach((answer, idx) => {
+                const q = questions[idx];
+                // 选了常规选项 → 累加得分
+                if (typeof answer === "number") {
+                    const option = q.options[answer];
+                    Object.keys(option.score).forEach(key => {
+                        scores[key] += option.score[key];
+                    });
+                } 
+                // 选了「都不是」→ 计数
+                else if (answer === "none") {
+                    noneCount++;
+                }
+            });
+
+            // 计算维度百分比（更直观）
+            const totalEI = scores.E + scores.I;
+            const totalSN = scores.S + scores.N;
+            const totalTF = scores.T + scores.F;
+            const totalJP = scores.J + scores.P;
+
+            const ePercent = totalEI > 0 ? Math.round((scores.E / totalEI) * 100) : 50;
+            const iPercent = 100 - ePercent;
+            const sPercent = totalSN > 0 ? Math.round((scores.S / totalSN) * 100) : 50;
+            const nPercent = 100 - sPercent;
+            const tPercent = totalTF > 0 ? Math.round((scores.T / totalTF) * 100) : 50;
+            const fPercent = 100 - tPercent;
+            const jPercent = totalJP > 0 ? Math.round((scores.J / totalJP) * 100) : 50;
+            const pPercent = 100 - jPercent;
+
+            // 更新维度得分显示
+            eScore.textContent = `${ePercent}%`;
+            iScore.textContent = `${iPercent}%`;
+            sScore.textContent = `${sPercent}%`;
+            nScore.textContent = `${nPercent}%`;
+            tScore.textContent = `${tPercent}%`;
+            fScore.textContent = `${fPercent}%`;
+            jScore.textContent = `${jPercent}%`;
+            pScore.textContent = `${pPercent}%`;
+
+            // 更新维度进度条
+            eBar.style.width = `${ePercent}%`;
+            iBar.style.width = `${iPercent}%`;
+            sBar.style.width = `${sPercent}%`;
+            nBar.style.width = `${nPercent}%`;
+            tBar.style.width = `${tPercent}%`;
+            fBar.style.width = `${fPercent}%`;
+            jBar.style.width = `${jPercent}%`;
+            pBar.style.width = `${pPercent}%`;
+
+            // 确定MBTI类型
+            let mbti = "";
+            mbti += ePercent > iPercent ? "E" : "I";
+            mbti += sPercent > nPercent ? "S" : "N";
+            mbti += tPercent > fPercent ? "T" : "F";
+            mbti += jPercent > pPercent ? "J" : "P";
+
+            // MBTI类型数据
+            const mbtiData = {
+                INFJ: { 
+                    name: "咨询师型", 
+                    tag: "理想主义者 · 洞察者",
+                    desc: "富有同理心、理想主义，擅长洞察他人内心，追求深层意义。你是天生的倾听者和引导者，重视精神层面的连接，对自己的价值观非常坚定。"
+                },
+                INTJ: { 
+                    name: "建筑师型", 
+                    tag: "战略家 · 创新者",
+                    desc: "逻辑缜密、战略思维，独立果断，擅长规划与创新。你是天生的策略家，喜欢解决复杂问题，对知识有强烈的好奇心，不满足于表面的答案。"
+                },
+                INFP: { 
+                    name: "调停者型", 
+                    tag: "理想主义者 · 和平缔造者",
+                    desc: "温柔理想主义，重视内心价值，厌恶冲突，富有创造力。你内心丰富，追求真实与美好，常常能理解他人的情感，是天生的和平缔造者。"
+                },
+                INTP: { 
+                    name: "逻辑学家型", 
+                    tag: "思考者 · 探索者",
+                    desc: "好奇理性，沉迷理论，喜欢思考抽象问题，不拘传统。你是天生的思考者，享受纯粹的智力探索，常常能提出独特的解决方案。"
+                },
+                ENFJ: { 
+                    name: "主人公型", 
+                    tag: "领导者 · 鼓舞者",
+                    desc: "热情外向，善于鼓舞他人，有强烈的责任感和理想主义。你是天生的领导者，擅长理解和调动他人，致力于让世界变得更好。"
+                },
+                ENTP: { 
+                    name: "辩论家型", 
+                    tag: "创新者 · 挑战者",
+                    desc: "机智灵活，热爱挑战，擅长思维交锋，富有创新精神。你喜欢打破常规，享受智力上的辩论，总能发现新的可能性。"
+                },
+                ENFP: { 
+                    name: "竞选者型", 
+                    tag: "梦想家 · 乐观主义者",
+                    desc: "热情奔放，富有想象力，善于发现他人优点，热爱生活。你是天生的梦想家，对生活充满热情，总能给身边的人带来正能量。"
+                },
+                ENTJ: { 
+                    name: "指挥官型", 
+                    tag: "领导者 · 决策者",
+                    desc: "果断自信，擅长战略规划，天生的领导者，追求效率和结果。你目标明确，执行力强，善于组织和指挥，能快速做出决策。"
+                },
+                ISFJ: { 
+                    name: "守卫者型", 
+                    tag: "守护者 · 照顾者",
+                    desc: "务实细心，富有责任感，擅长照顾他人，重视传统和稳定。你是天生的守护者，细心体贴，总能把身边的人和事照顾得很好。"
+                },
+                ISFP: { 
+                    name: "探险家型", 
+                    tag: "艺术家 · 体验者",
+                    desc: "温和敏感，热爱生活，擅长感受当下，富有艺术天赋。你享受生活中的小美好，注重个人体验，不喜欢被规则束缚。"
+                },
+                ISTJ: { 
+                    name: "物流师型", 
+                    tag: "执行者 · 组织者",
+                    desc: "严谨可靠，重视规则，擅长组织和执行，追求稳定和秩序。你是天生的执行者，做事认真负责，总能把事情安排得井井有条。"
+                },
+                ISTP: { 
+                    name: "鉴赏家型", 
+                    tag: "实践者 · 解决者",
+                    desc: "冷静务实，擅长动手实践，喜欢探索事物原理，适应性强。你是天生的动手派，善于解决实际问题，享受探索和尝试的过程。"
+                },
+                ESFJ: { 
+                    name: "执政官型", 
+                    tag: "社交家 · 和谐缔造者",
+                    desc: "热情外向，擅长社交，重视人际关系，乐于帮助他人。你是天生的社交家，善于营造和谐的氛围，重视家庭和集体。"
+                },
+                ESFP: { 
+                    name: "表演者型", 
+                    tag: "乐天派 · 表演者",
+                    desc: "活泼开朗，热爱社交，享受当下，擅长表达和表演。你是天生的乐天派，喜欢成为焦点，总能给身边的人带来欢乐。"
+                },
+                ESTJ: { 
+                    name: "总经理型", 
+                    tag: "管理者 · 执行者",
+                    desc: "果断务实，重视效率，擅长管理和组织，有强烈的责任感。你是天生的管理者，做事雷厉风行，重视规则和结果。"
+                },
+                ESTP: { 
+                    name: "企业家型", 
+                    tag: "行动派 · 冒险者",
+                    desc: "大胆务实，擅长应变，热爱冒险，行动力强。你是天生的行动派，喜欢挑战和冒险，总能快速适应新环境。"
+                },
+                default: { 
+                    name: "多元人格", 
+                    tag: "平衡型 · 适应者",
+                    desc: "你在各维度平衡发展，拥有灵活适应的独特性格~ 你的人格没有明显偏向某一极端，能根据不同场景调整自己的行为方式，这是非常珍贵的特质。"
+                }
+            };
+
+            // 获取当前MBTI数据
+            const data = mbtiData[mbti] || mbtiData.default;
+            
+            // 更新结果显示
+            resultIcon.textContent = mbti;
+            resultType.textContent = data.name;
+            resultTag.textContent = data.tag;
+            resultDesc.textContent = data.desc;
+
+            // 如果「都不是」选太多，添加提示
+            if (noneCount >= 3) {
+                resultTip.textContent = `本次测试中你有${noneCount}道题选择了「不完全符合」，结果仅供参考。建议重新测试并优先选择更贴近你的选项，以获得更精准的结果。`;
+            }
+        }
+
+        // ============== 10. 重新测试 ==============
+        restartBtn.addEventListener("click", () => {
+            // 重置所有数据
+            currentQuestion = 0;
+            userAnswers = Array(questions.length).fill(null);
+            scores = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+            noneCount = 0;
+            
+            // 切换页面
+            resultPage.classList.add("hidden");
+            welcomePage.classList.remove("hidden");
+        });
+
+        // ============== 11. 轻提示工具函数 ==============
+        function showToast(message, type = "info") {
+            // 创建toast元素
+            const toast = document.createElement("div");
+            const bgColor = type === "warning" ? "bg-amber-500" : "bg-mbti-primary";
+            
+            toast.className = `${bgColor} text-white px-4 py-2 rounded-lg shadow-lg fixed bottom-5 left-1/2 transform -translate-x-1/2 z-40 transition-all duration-300 opacity-0`;
+            toast.textContent = message;
+            
+            // 添加到页面
+            document.body.appendChild(toast);
+            
+            // 显示动画
+            setTimeout(() => {
+                toast.classList.remove("opacity-0");
+            }, 10);
+            
+            // 自动消失
+            setTimeout(() => {
+                toast.classList.add("opacity-0");
+                setTimeout(() => {
+                    document.body.removeChild(toast);
+                }, 300);
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
